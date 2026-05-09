@@ -42,4 +42,4 @@ This project merges two datasets to reveal how market sentiment influences trade
 | Extreme Greed → Greed | $94.4 |
 | Neutral → Greed | -$15.7 ⚠️ |
 
-## Project Structure
+
