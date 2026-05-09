@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bitcoin Sentiment × Trader Performance — Primetrade.ai</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,600;1,9..144,300&family=DM+Sans:wght@400;500&display=swap');
+  :root {
+    --black: #0d0d0d;
+    --white: #fafaf7;
+    --cream: #f4f3ee;
+    --accent: #c8f04c;
+    --accent-dark: #a8d030;
+    --red: #e84040;
+    --muted: #6b6b60;
+    --border: #ddddd0;
+    --card-bg: #ffffff;
+    --fear-color: #e84040;
+    --fear-light: #fdeaea;
+    --greed-color: #3a9e5a;
+    --greed-light: #e8f5ed;
+    --neutral-color: #8a8a7a;
+    --neutral-light: #f0f0eb;
+    --exfear-color: #b02020;
+    --exgreed-color: #1d7a3a;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--cream);
+    color: var(--black);
+    font-size: 15px;
+    line-height: 1.7;
+  }
+
+  .page { max-width: 900px; margin: 0 auto; padding: 3rem 2rem 6rem; }
+
+  /* HEADER */
+  .header {
+    border-bottom: 1.5px solid var(--black);
+    padding-bottom: 2rem;
+    margin-bottom: 3rem;
+  }
+  .header-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 1rem;
+  }
+  .header h1 {
+    font-family: 'Fraunces', serif;
+    font-size: 3rem;
+    font-weight: 600;
+    line-height: 1.1;
+    margin-bottom: .75rem;
+  }
+  .header h1 em { font-style: italic; color: var(--muted); font-weight: 300; }
+  .header-meta {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+    display: flex; gap: 2rem; flex-wrap: wrap; margin-top: 1.5rem;
+  }
+
+  /* KPI STRIP */
+  .kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    margin-bottom: 3rem;
+  }
+  .kpi-cell {
+    background: var(--card-bg);
+    padding: 1.25rem 1rem;
+  }
+  .kpi-label { font-size: 11px; color: var(--muted); margin-bottom: 4px; font-family: 'IBM Plex Mono', monospace; }
+  .kpi-value { font-size: 26px; font-weight: 500; color: var(--black); line-height: 1.1; }
+  .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 3px; }
+
+  /* SECTION */
+  .section { margin-bottom: 3rem; }
+  .section-header {
+    display: flex; align-items: baseline; gap: 1rem;
+    border-top: 1.5px solid var(--black);
+    padding-top: .75rem; margin-bottom: 1.5rem;
+  }
+  .section-num {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px; color: var(--muted);
+  }
+  .section-header h2 {
+    font-family: 'Fraunces', serif;
+    font-size: 1.5rem; font-weight: 600;
+  }
+
+  p { margin-bottom: 1rem; color: #2a2a20; }
+  strong { font-weight: 500; }
+
+  /* SENTIMENT BARS */
+  .sent-table { width: 100%; border-collapse: collapse; margin: 1.25rem 0; }
+  .sent-table th {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px; color: var(--muted);
+    text-align: left; padding: 6px 8px;
+    border-bottom: 1px solid var(--border);
+    font-weight: 400;
+  }
+  .sent-table td { padding: 10px 8px; border-bottom: 1px solid var(--border); font-size: 14px; vertical-align: middle; }
+  .sent-badge {
+    display: inline-block;
+    padding: 3px 10px; border-radius: 99px;
+    font-size: 12px; font-weight: 500;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+  .b-ef { background: #fdeaea; color: #8a1515; }
+  .b-f  { background: #fde8e8; color: #b02020; }
+  .b-n  { background: #f0f0eb; color: #555550; }
+  .b-g  { background: #e8f5ed; color: #1d6b35; }
+  .b-eg { background: #d5f0dd; color: #0f5026; }
+
+  .bar-wrap { display: flex; align-items: center; gap: 8px; }
+  .bar { height: 8px; border-radius: 99px; }
+
+  /* HIGHLIGHT BOX */
+  .highlight {
+    background: var(--black); color: var(--accent);
+    border-radius: 8px; padding: 1.25rem 1.5rem;
+    margin: 1.5rem 0;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px; line-height: 1.6;
+  }
+  .highlight strong { color: #fff; }
+
+  /* TRANSITION TABLE */
+  .trans-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 1.25rem 0; }
+  .trans-card {
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: .875rem 1rem; background: var(--card-bg);
+  }
+  .trans-route { font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .trans-pnl { font-size: 20px; font-weight: 500; color: var(--greed-color); }
+  .trans-count { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  /* TRADER TABLE */
+  .trader-table { width: 100%; border-collapse: collapse; margin: 1.25rem 0; font-size: 13px; }
+  .trader-table th {
+    font-family: 'IBM Plex Mono', monospace; font-size: 10px;
+    color: var(--muted); text-align: right; padding: 6px 10px;
+    border-bottom: 1px solid var(--border); font-weight: 400;
+  }
+  .trader-table th:first-child { text-align: left; }
+  .trader-table td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: right; vertical-align: middle; }
+  .trader-table td:first-child { text-align: left; }
+  .trader-table tr:hover td { background: var(--cream); }
+  .rank-badge {
+    display: inline-block; width: 22px; height: 22px;
+    border-radius: 50%; font-size: 11px; font-weight: 500;
+    background: var(--black); color: var(--accent);
+    text-align: center; line-height: 22px;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+
+  /* COIN TABLE */
+  .coin-table { width: 100%; border-collapse: collapse; margin: 1.25rem 0; font-size: 13px; }
+  .coin-table th {
+    font-family: 'IBM Plex Mono', monospace; font-size: 10px;
+    color: var(--muted); text-align: right; padding: 6px 10px;
+    border-bottom: 1px solid var(--border); font-weight: 400;
+  }
+  .coin-table th:first-child { text-align: left; }
+  .coin-table td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: right; font-variant-numeric: tabular-nums; }
+  .coin-table td:first-child { text-align: left; font-weight: 500; }
+  .pos { color: var(--greed-color); }
+  .neg { color: var(--fear-color); }
+
+  /* INSIGHT CARDS */
+  .insight-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin: 1.5rem 0; }
+  .insight-card {
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 1.1rem; background: var(--card-bg);
+  }
+  .insight-num {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 28px; font-weight: 500; color: var(--black);
+    margin-bottom: 4px;
+  }
+  .insight-label { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  .insight-body { font-size: 13px; color: #3a3a30; line-height: 1.5; }
+
+  /* STRATEGY TABLE */
+  .strat-table { width: 100%; border-collapse: collapse; margin: 1.25rem 0; }
+  .strat-table th {
+    font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--muted);
+    text-align: left; padding: 8px 12px; border-bottom: 1.5px solid var(--black); font-weight: 400;
+  }
+  .strat-table td { padding: 12px; border-bottom: 1px solid var(--border); font-size: 13px; vertical-align: top; }
+  .strat-table tr:nth-child(even) td { background: var(--cream); }
+  .action { font-weight: 500; color: var(--black); }
+
+  .footer {
+    margin-top: 4rem; padding-top: 1.5rem;
+    border-top: 1px solid var(--border);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px; color: var(--muted);
+    display: flex; justify-content: space-between; flex-wrap: wrap; gap: .5rem;
+  }
+
+  @media print {
+    body { background: white; }
+    .page { padding: 1rem; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="header">
+    <div class="header-label">Primetrade.ai · Data Science Assignment · May 2025</div>
+    <h1>Bitcoin Sentiment<br><em>× Trader Performance</em></h1>
+    <div class="header-meta">
+      <span>211,218 trades analysed</span>
+      <span>32 unique traders</span>
+      <span>Dataset: May 2023 – May 2025</span>
+      <span>Source: Hyperliquid + Fear/Greed Index</span>
+    </div>
+  </div>
+
+  <div class="kpi-strip">
+    <div class="kpi-cell">
+      <div class="kpi-label">Total PnL generated</div>
+      <div class="kpi-value">$10.25M</div>
+      <div class="kpi-sub">across all sentiment regimes</div>
+    </div>
+    <div class="kpi-cell">
+      <div class="kpi-label">Best avg PnL sentiment</div>
+      <div class="kpi-value">Ext. Greed</div>
+      <div class="kpi-sub">$67.9 per trade</div>
+    </div>
+    <div class="kpi-cell">
+      <div class="kpi-label">Peak win-rate sentiment</div>
+      <div class="kpi-value">Fear</div>
+      <div class="kpi-sub">88.6% close-trade wins</div>
+    </div>
+    <div class="kpi-cell">
+      <div class="kpi-label">Best transition to trade</div>
+      <div class="kpi-value">Fear→Greed</div>
+      <div class="kpi-sub">$165.5 avg PnL/trade</div>
+    </div>
+  </div>
+
+  <!-- SECTION 1 -->
+  <div class="section">
+    <div class="section-header">
+      <span class="section-num">01</span>
+      <h2>PnL & Win Rate by Sentiment</h2>
+    </div>
+    <p>Merging 211,218 Hyperliquid trades with daily Bitcoin Fear/Greed classifications reveals a nuanced, non-linear relationship between sentiment and performance. Neither pure fear nor pure greed is universally best — each regime has a distinct edge profile.</p>
+
+    <table class="sent-table">
+      <thead>
+        <tr>
+          <th>Sentiment</th>
+          <th>Trades</th>
+          <th>Avg PnL/Trade</th>
+          <th>Total PnL</th>
+          <th>Win Rate</th>
+          <th>Avg Trade Size</th>
+          <th>Long %</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="sent-badge b-ef">Extreme Fear</span></td>
+          <td>21,400</td>
+          <td>$34.5</td>
+          <td>$739K</td>
+          <td>
+            <div class="bar-wrap">
+              <div class="bar" style="width:80px;background:#e84040"></div>
+              <span>80.0%</span>
+            </div>
+          </td>
+          <td>$5,350</td>
+          <td>51.1%</td>
+        </tr>
+        <tr>
+          <td><span class="sent-badge b-f">Fear</span></td>
+          <td>61,837</td>
+          <td>$54.3</td>
+          <td>$3.36M</td>
+          <td>
+            <div class="bar-wrap">
+              <div class="bar" style="width:88.6px;background:#f09595"></div>
+              <span>88.6%</span>
+            </div>
+          </td>
+          <td>$7,816</td>
+          <td>49.0%</td>
+        </tr>
+        <tr>
+          <td><span class="sent-badge b-n">Neutral</span></td>
+          <td>37,686</td>
+          <td>$34.3</td>
+          <td>$1.29M</td>
+          <td>
+            <div class="bar-wrap">
+              <div class="bar" style="width:83px;background:#8a8a7a"></div>
+              <span>83.0%</span>
+            </div>
+          </td>
+          <td>$4,783</td>
+          <td>50.3%</td>
+        </tr>
+        <tr>
+          <td><span class="sent-badge b-g">Greed</span></td>
+          <td>50,303</td>
+          <td>$42.7</td>
+          <td>$2.15M</td>
+          <td>
+            <div class="bar-wrap">
+              <div class="bar" style="width:76.1px;background:#3a9e5a"></div>
+              <span>76.1%</span>
+            </div>
+          </td>
+          <td>$5,737</td>
+          <td>48.9%</td>
+        </tr>
+        <tr>
+          <td><span class="sent-badge b-eg">Extreme Greed</span></td>
+          <td>39,992</td>
+          <td>$67.9</td>
+          <td>$2.72M</td>
+          <td>
+            <div class="bar-wrap">
+              <div class="bar" style="width:87.4px;background:#1d7a3a"></div>
+              <span>87.4%</span>
+            </div>
+          </td>
+          <td>$3,112</td>
+          <td>44.9%</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="highlight">
+      <strong>Key finding:</strong> The Fear-to-Greed spectrum does NOT produce monotonically increasing PnL. Fear periods generate the highest win rate (88.6%) while Extreme Greed generates the highest per-trade PnL ($67.9). Meanwhile, plain Greed is the worst win-rate environment (76.1%) — the "euphoria trap".
+    </div>
+  </div>
+
+  <!-- SECTION 2 -->
+  <div class="section">
+    <div class="section-header">
+      <span class="section-num">02</span>
+      <h2>The Sentiment Transition Effect</h2>
+    </div>
+    <p>The most powerful — and previously hidden — signal is not <em>which</em> sentiment regime you're in, but <em>when the regime changes</em>. Analysing day-over-day transitions reveals that the highest-alpha trades cluster on regime shift days.</p>
+
+    <div class="trans-grid">
+      <div class="trans-card">
+        <div class="trans-route">Fear → Greed</div>
+        <div class="trans-pnl">$165.5 avg PnL</div>
+        <div class="trans-count">2,519 trades · #1 transition</div>
+      </div>
+      <div class="trans-card">
+        <div class="trans-route">Greed → Fear</div>
+        <div class="trans-pnl">$144.5 avg PnL</div>
+        <div class="trans-count">2,417 trades · #2 transition</div>
+      </div>
+      <div class="trans-card">
+        <div class="trans-route">Greed → Extreme Greed</div>
+        <div class="trans-pnl">$142.7 avg PnL</div>
+        <div class="trans-count">5,915 trades · #3 transition</div>
+      </div>
+      <div class="trans-card">
+        <div class="trans-route">Extreme Greed → Greed</div>
+        <div class="trans-pnl">$94.4 avg PnL</div>
+        <div class="trans-count">7,530 trades · #4 transition</div>
+      </div>
+      <div class="trans-card">
+        <div class="trans-route">Extreme Fear → Fear</div>
+        <div class="trans-pnl">$71.4 avg PnL</div>
+        <div class="trans-count">7,421 trades · #5 transition</div>
+      </div>
+      <div class="trans-card" style="border-color: #e84040;">
+        <div class="trans-route">Neutral → Greed</div>
+        <div class="trans-pnl" style="color:#e84040">-$15.7 avg PnL</div>
+        <div class="trans-count">10,852 trades · worst transition</div>
+      </div>
+    </div>
+
+    <p>Notably, both <strong>Fear → Greed</strong> and <strong>Greed → Fear</strong> transitions are top performers. This suggests skilled traders are not directionally biased — they are reactive to change itself. The sole negative-PnL transition (Neutral → Greed) suggests entering positions during apparent stability is the most dangerous setup.</p>
+  </div>
+
+  <!-- SECTION 3 -->
+  <div class="section">
+    <div class="section-header">
+      <span class="section-num">03</span>
+      <h2>Trader Leaderboard & Performance Archetypes</h2>
+    </div>
+    <p>The 32 traders exhibit dramatically different performance profiles. Three distinct archetypes emerge: <strong>High-Frequency Alpha</strong> (many trades, modest per-trade PnL), <strong>Precision Traders</strong> (few trades, high per-trade PnL), and <strong>Consistent Compounders</strong> (balanced approach).</p>
+
+    <table class="trader-table">
+      <thead>
+        <tr>
+          <th>Rank</th>
+          <th>Trader</th>
+          <th>Total PnL</th>
+          <th>Trades</th>
+          <th>Win Rate</th>
+          <th>Avg PnL/Trade</th>
+          <th>Avg Size</th>
+          <th>Archetype</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="rank-badge">1</span></td>
+          <td style="font-family:monospace;font-size:11px;color:#6b6b60">0xb123...fed23</td>
+          <td><strong>$2.14M</strong></td>
+          <td>14,733</td>
+          <td>33.7%</td>
+          <td>$145</td>
+          <td>$3,838</td>
+          <td>High-Freq Alpha</td>
+        </tr>
+        <tr>
+          <td><span class="rank-badge">2</span></td>
+          <td style="font-family:monospace;font-size:11px;color:#6b6b60">0x0833...a012</td>
+          <td><strong>$1.60M</strong></td>
+          <td>3,818</td>
+          <td>36.0%</td>
+          <td>$419</td>
+          <td>$16,160</td>
+          <td>Precision Trader</td>
+        </tr>
+        <tr>
+          <td><span class="rank-badge">3</span></td>
+          <td style="font-family:monospace;font-size:11px;color:#6b6b60">0xbaaa...3864</td>
+          <td><strong>$940K</strong></td>
+          <td>21,192</td>
+          <td>46.8%</td>
+          <td>$44</td>
+          <td>$3,210</td>
+          <td>Consistent Compounder</td>
+        </tr>
+        <tr>
+          <td><span class="rank-badge">4</span></td>
+          <td style="font-family:monospace;font-size:11px;color:#6b6b60">0x513b...c4ff1</td>
+          <td><strong>$840K</strong></td>
+          <td>12,236</td>
+          <td>40.1%</td>
+          <td>$69</td>
+          <td>$34,397</td>
+          <td>High-Size Trader</td>
+        </tr>
+        <tr>
+          <td><span class="rank-badge">5</span></td>
+          <td style="font-family:monospace;font-size:11px;color:#6b6b60">0xbee1...7aab</td>
+          <td><strong>$836K</strong></td>
+          <td>40,184</td>
+          <td>42.8%</td>
+          <td>$21</td>
+          <td>$1,844</td>
+          <td>High-Freq Alpha</td>
+        </tr>
+        <tr>
+          <td><span class="rank-badge">9</span></td>
+          <td style="font-family:monospace;font-size:11px;color:#6b6b60">0x75f7...170d4</td>
+          <td>$379K</td>
+          <td>9,893</td>
+          <td><strong>81.1%</strong></td>
+          <td>$38</td>
+          <td>$2,601</td>
+          <td>Quality Over Quantity</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p>A crucial insight: top performers by total PnL have relatively <strong>low win rates (33–47%)</strong>. They profit through asymmetric risk — few large wins offset many small losses. The one exception is Trader 9, who achieves an exceptional 81.1% win rate, suggesting a disciplined, low-risk close-only strategy.</p>
+  </div>
+
+  <!-- SECTION 4 -->
+  <div class="section">
+    <div class="section-header">
+      <span class="section-num">04</span>
+      <h2>Coin-Level Sentiment Sensitivity</h2>
+    </div>
+    <p>Different assets respond differently to the same sentiment regime. The data reveals which coins are "sentiment plays" versus those that generate alpha regardless of market mood.</p>
+
+    <table class="coin-table">
+      <thead>
+        <tr>
+          <th>Coin</th>
+          <th>Extreme Fear</th>
+          <th>Fear</th>
+          <th>Neutral</th>
+          <th>Greed</th>
+          <th>Extreme Greed</th>
+          <th>Best Regime</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>HYPE</td>
+          <td class="pos">+$482K</td>
+          <td class="pos">+$840K</td>
+          <td class="pos">+$300K</td>
+          <td class="pos">+$166K</td>
+          <td class="pos">+$160K</td>
+          <td><span class="sent-badge b-f">Fear</span></td>
+        </tr>
+        <tr>
+          <td>BTC</td>
+          <td class="pos">+$3K</td>
+          <td class="pos">+$483K</td>
+          <td class="pos">+$166K</td>
+          <td class="pos">+$115K</td>
+          <td class="pos">+$101K</td>
+          <td><span class="sent-badge b-f">Fear</span></td>
+        </tr>
+        <tr>
+          <td>ETH</td>
+          <td class="pos">+$274K</td>
+          <td class="pos">+$675K</td>
+          <td class="pos">+$62K</td>
+          <td class="pos">+$351K</td>
+          <td class="neg">-$42K</td>
+          <td><span class="sent-badge b-f">Fear</span></td>
+        </tr>
+        <tr>
+          <td>SOL</td>
+          <td class="pos">+$105K</td>
+          <td class="pos">+$742K</td>
+          <td class="pos">+$303K</td>
+          <td class="pos">+$452K</td>
+          <td class="pos">+$38K</td>
+          <td><span class="sent-badge b-f">Fear</span></td>
+        </tr>
+        <tr>
+          <td>@107</td>
+          <td class="neg">-$136K</td>
+          <td class="neg">-$13K</td>
+          <td class="pos">+$220K</td>
+          <td class="pos">+$724K</td>
+          <td class="pos">+$1.99M</td>
+          <td><span class="sent-badge b-eg">Extreme Greed</span></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p><strong>HYPE, BTC, ETH, and SOL</strong> all perform best during Fear — suggesting these represent core "buy the dip" positions that resolve profitably as fear subsides. <strong>@107</strong> is the anomaly: deeply negative during fear and massively positive during Extreme Greed ($1.99M in Dec 2024 alone), indicating it's a speculative momentum vehicle that amplifies the bull cycle.</p>
+  </div>
+
+  <!-- SECTION 5 -->
+  <div class="section">
+    <div class="section-header">
+      <span class="section-num">05</span>
+      <h2>Monthly Dynamics: The Dec 2024 Outlier</h2>
+    </div>
+    <p>The monthly breakdown reveals extreme performance concentration. December 2024 alone generated <strong>$3.0M in PnL</strong> — nearly 30% of total two-year profits — during an Extreme Greed phase (F/G index: 77). This coincides with Bitcoin's post-election bull run and heavy @107 contract activity.</p>
+
+    <div class="insight-grid">
+      <div class="insight-card">
+        <div class="insight-num" style="color:#e84040">-$107K</div>
+        <div class="insight-label">Worst month</div>
+        <div class="insight-body">August 2024 — F/G index 34.9 (Fear). Heavy drawdowns on open positions during the summer correction.</div>
+      </div>
+      <div class="insight-card">
+        <div class="insight-num">$3.0M</div>
+        <div class="insight-label">Best month</div>
+        <div class="insight-body">December 2024 — Extreme Greed (77). @107 contract delivered ~$1.99M of this month's gains.</div>
+      </div>
+      <div class="insight-card">
+        <div class="insight-num">$2.4M</div>
+        <div class="insight-label">Feb 2025 surprise</div>
+        <div class="insight-body">F/G index 44.7 (Neutral) — yet generated $2.4M PnL, showing strong alpha even without euphoria.</div>
+      </div>
+    </div>
+
+    <p>A striking pattern: the three months with F/G index below 45 in 2025 (Feb, Mar, Apr) collectively generated <strong>$5.87M PnL</strong> — far more than the preceding Greed/Extreme Greed months of early 2024. This is partly a scale effect (more traders, larger positions) but also shows sophisticated adaptation to bearish conditions.</p>
+  </div>
+
+  <!-- SECTION 6 -->
+  <div class="section">
+    <div class="section-header">
+      <span class="section-num">06</span>
+      <h2>Position Sizing Paradox</h2>
+    </div>
+    <p>One of the most counterintuitive findings: traders deploy their <strong>largest positions during Fear</strong> ($7,816 avg) and their smallest during Extreme Greed ($3,112 avg). This is the opposite of what naïve sentiment-following would predict.</p>
+
+    <div class="highlight">
+      <strong>Interpretation:</strong> Elite traders are sizing up aggressively when sentiment is fearful — precisely when asset prices are depressed and risk/reward is most favorable. During euphoric Extreme Greed, they either take profits, reduce exposure, or face more competition (more participants per trade, smaller average slice). This is textbook contrarian professional behavior.
+    </div>
+
+    <p>The Fear period's combination of highest win rate (88.6%) + largest position size ($7,816) + strong avg PnL ($54.3) makes it the regime with the best <strong>risk-adjusted return profile</strong> in this dataset.</p>
+  </div>
+
+  <!-- SECTION 7 -->
+  <div class="section">
+    <div class="section-header">
+      <span class="section-num">07</span>
+      <h2>Actionable Trading Strategy Recommendations</h2>
+    </div>
+
+    <table class="strat-table">
+      <thead>
+        <tr>
+          <th>Sentiment Condition</th>
+          <th>Recommended Action</th>
+          <th>Rationale</th>
+          <th>Coins to focus</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="sent-badge b-ef">Extreme Fear</span></td>
+          <td class="action">Accumulate core positions in HYPE, ETH, SOL. Avoid @107.</td>
+          <td>80% win rate on closes; price dislocations are highest. @107 continues losing here.</td>
+          <td>HYPE, ETH, SOL</td>
+        </tr>
+        <tr>
+          <td>Fear → Greed transition</td>
+          <td class="action">Highest-conviction long entries. Scale up sizing to max. Deploy transition signals.</td>
+          <td>$165.5 avg PnL — the single best moment in the entire dataset. Regime shift = momentum ignition.</td>
+          <td>BTC, HYPE, SOL</td>
+        </tr>
+        <tr>
+          <td><span class="sent-badge b-g">Greed</span></td>
+          <td class="action">Tighten stops. Reduce position sizes. Rotate to lower-beta assets. Avoid chasing.</td>
+          <td>Lowest win rate (76.1%) of all sentiments — the "euphoria trap." Profitable traders shrink exposure here.</td>
+          <td>BTC (defensive), SOL</td>
+        </tr>
+        <tr>
+          <td>Greed → Extreme Greed</td>
+          <td class="action">Add momentum plays. @107 opens up as a viable speculative position here.</td>
+          <td>$142.7 avg PnL on transition day. Momentum carries through. @107 excels in Extreme Greed.</td>
+          <td>@107, speculative alts</td>
+        </tr>
+        <tr>
+          <td><span class="sent-badge b-eg">Extreme Greed</span></td>
+          <td class="action">Ride @107 and momentum trades. Begin scaling out of core positions. Set take-profit ladders.</td>
+          <td>Highest avg PnL ($67.9) but signal of impending reversal. Capture without overstaying.</td>
+          <td>@107</td>
+        </tr>
+        <tr>
+          <td>Greed → Fear transition</td>
+          <td class="action">Execute hedges, short setups, or rapid long exits. One of the best avg PnL transitions.</td>
+          <td>$144.5 avg PnL means reversal-aware traders profit from both sides of the cycle. Don't fight the shift.</td>
+          <td>Short BTC/ETH, cash</td>
+        </tr>
+        <tr>
+          <td>Neutral → Greed</td>
+          <td class="action">Do NOT enter longs. This is the single worst transition (-$15.7 avg PnL).</td>
+          <td>Stability-to-greed entries are consistently poor performers. The data strongly advises waiting.</td>
+          <td>Avoid new longs</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- SECTION 8 -->
+  <div class="section">
+    <div class="section-header">
+      <span class="section-num">08</span>
+      <h2>Summary of Hidden Patterns</h2>
+    </div>
+
+    <div class="insight-grid">
+      <div class="insight-card">
+        <div class="insight-num">3×</div>
+        <div class="insight-label">PnL premium on transitions vs. stable regimes</div>
+        <div class="insight-body">Sentiment change days yield ~3× higher avg PnL than days within the same regime — the market's most predictable "seam."</div>
+      </div>
+      <div class="insight-card">
+        <div class="insight-num">Win ≠ Profit</div>
+        <div class="insight-label">Win rate and PnL are decoupled</div>
+        <div class="insight-body">Top earners win only 34–47% of trades. Fear has both the highest win rate AND the highest position sizes — a rare double signal.</div>
+      </div>
+      <div class="insight-card">
+        <div class="insight-num">@107</div>
+        <div class="insight-label">The single most sentiment-sensitive asset</div>
+        <div class="insight-body">Loses during Fear, gains massively in Extreme Greed. Trading it against sentiment cycle is a high-conviction strategy.</div>
+      </div>
+      <div class="insight-card">
+        <div class="insight-num">Dec '24</div>
+        <div class="insight-label">Fat-tail concentration risk</div>
+        <div class="insight-body">One month = 30% of 2-year profits. Strategies must account for PnL skew — most months are modest, outliers dominate totals.</div>
+      </div>
+      <div class="insight-card">
+        <div class="insight-num">Contrarian</div>
+        <div class="insight-label">Pro traders are positioned opposite to retail</div>
+        <div class="insight-body">Largest sizes during Fear, smallest during Extreme Greed. Professionals exploit retail panic and retail euphoria symmetrically.</div>
+      </div>
+      <div class="insight-card">
+        <div class="insight-num">Neutral</div>
+        <div class="insight-label">The dead zone</div>
+        <div class="insight-body">Neutral sentiment consistently produces the lowest avg PnL and weakest transitions. Stable markets are the hardest trading environment in this dataset.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span>Analysis by: Assignment Submission · Primetrade.ai Data Science Role</span>
+    <span>Dataset period: May 2023 – May 2025 · 211,218 trades · 32 traders</span>
+    <span>Generated: May 2025</span>
+  </div>
+
+</div>
+</body>
+</html>
